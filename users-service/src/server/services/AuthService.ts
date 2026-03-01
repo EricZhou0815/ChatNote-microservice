@@ -1,46 +1,19 @@
-import { getCustomRepository } from "typeorm"
-import generateUUID from "#root/helpers/generateUUID"
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 
-import { AbstractAuthService } from "../interfaces/AbstractAuthService"
-import { UserSessionRepository } from "../repositories/UserSessionRepository"
-import UserSession from "#root/db/entities/UserSession"
-
-class AuthService extends AbstractAuthService {
-  private repository: UserSessionRepository = getCustomRepository(UserSessionRepository)
-
-  constructor() {
-    super()
-  }
-
-  public findOne = async (id: string): Promise<UserSession | undefined> => {
-    const user = await this.repository.findOne(id)
-    return user
-  }
-
-  public create = async (userSession: UserSession): Promise<UserSession> => {
-    userSession.id = generateUUID()
-    const newUserSession = await this.repository.save(userSession)
-    return newUserSession
-  }
-
-  public update = async (id: string, userSession: UserSession): Promise<UserSession> => {
-    userSession.id = id;
-    const updatedUserSession = await this.repository.save(userSession)
-    return updatedUserSession
-  }
-
-  public delete = async (id: string): Promise<void> => {
-    await this.repository.delete(id)
-    return
-  }
-
-  /**
-   * For dev only !!! DO not use in production
-   */
-  public findAll = async (): Promise<UserSession[] | undefined> => {
-    const userSessions = await this.repository.find()
-    return userSessions
+export class AuthService {
+  async authenticate(username: string, password: string) {
+    const user = await UserService.getUser(username);
+    if (!user) {
+      throw new Error('User not found');
+    }
+    const isValidPassword = await bcrypt.compare(password, user.password);
+    if (!isValidPassword) {
+      throw new Error('Invalid password');
+    }
+    const token = jwt.sign({ userId: user.id }, process.env.SECRET_KEY, {
+      expiresIn: '1h',
+    });
+    return token;
   }
 }
-
-export default AuthService
